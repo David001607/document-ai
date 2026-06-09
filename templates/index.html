@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Document AI Local {{ app_version }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  </head>
+  <body data-ollama="{{ 'true' if ollama_available else 'false' }}" data-max-upload-mb="{{ max_upload_mb }}">
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="sidebar-top">
+          <p class="eyebrow">Herramienta local</p>
+          <h1><span>Document AI</span><span>Local</span></h1>
+          <p class="version-badge">{{ app_version }}</p>
+          <p class="lead">
+            Analiza documentos y tablas desde tu equipo con una vista rápida, resumen
+            básico, exportación de informes y soporte opcional para IA local.
+          </p>
+        </div>
+
+        <div class="status-card">
+          <span class="status-dot {{ 'online' if ollama_available else 'offline' }}"></span>
+          <div>
+            <strong>Ollama</strong>
+            <p>
+              {% if ollama_available %}
+              Activo con modelo {{ ollama_model }}
+              {% else %}
+              No detectado en localhost:11434
+              {% endif %}
+            </p>
+          </div>
+        </div>
+
+        <ul class="feature-list">
+          <li>PDF, TXT, CSV y XLSX</li>
+          <li>Límite actual: {{ max_upload_mb }} MB por archivo</li>
+          <li>Procesamiento local y temporal</li>
+        </ul>
+      </aside>
+
+      <main class="main-panel">
+        <section class="section-block upload-card">
+          <div class="section-intro">
+            <p class="section-kicker">Subida de archivo</p>
+            <h2>Entrada del documento</h2>
+            <p class="section-copy">
+              Carga un archivo local para iniciar el análisis. Límite actual:
+              <strong>{{ max_upload_mb }} MB por archivo</strong>.
+            </p>
+          </div>
+          <form id="upload-form" class="upload-form">
+            <label for="file-input" class="dropzone">
+              <input id="file-input" name="file" type="file" accept=".pdf,.txt,.csv,.xlsx" />
+              <span class="dropzone-title">Arrastra un archivo o haz clic para seleccionarlo</span>
+              <span class="dropzone-subtitle">Solo PDF, TXT, CSV y XLSX. Máximo {{ max_upload_mb }} MB.</span>
+            </label>
+            <button type="submit" class="primary-btn">Analizar archivo</button>
+          </form>
+          <p id="message" class="message" role="status" aria-live="polite"></p>
+        </section>
+
+        <section id="results" class="results hidden">
+          <article class="panel meta-panel section-panel">
+            <div class="panel-header">
+              <div>
+                <p class="section-kicker">Ficha del archivo</p>
+                <h2>Metadatos del análisis</h2>
+              </div>
+            </div>
+            <dl id="meta-list" class="meta-list"></dl>
+          </article>
+
+          <article class="panel summary-panel section-panel">
+            <div class="panel-header">
+              <div>
+                <p class="section-kicker">Resumen básico</p>
+                <h2>Lectura rápida del contenido</h2>
+              </div>
+            </div>
+            <p id="summary-text" class="summary-text"></p>
+          </article>
+
+          <article id="report-panel" class="panel report-panel section-panel hidden">
+            <div class="panel-header">
+              <div>
+                <p class="section-kicker">Informe descargable</p>
+                <h2>Exportación profesional</h2>
+              </div>
+            </div>
+            <div class="report-controls">
+              <label class="visual-select-wrap" for="report-format">
+                <span>Formato</span>
+                <select id="report-format" class="visual-select">
+                  <option value="pdf">PDF</option>
+                  <option value="txt">TXT</option>
+                  <option value="html">HTML</option>
+                </select>
+              </label>
+              <div class="report-actions">
+                <button id="generate-report-btn" class="secondary-btn" type="button">Generar informe</button>
+                <button id="download-report-btn" class="primary-btn hidden" type="button">Descargar informe</button>
+              </div>
+            </div>
+            <p id="report-status" class="ai-note"></p>
+          </article>
+
+          <article class="panel preview-panel section-panel">
+            <div class="panel-header">
+              <div>
+                <p class="section-kicker">Vista previa</p>
+                <h2>Fragmento del documento</h2>
+              </div>
+            </div>
+            <pre id="preview-text" class="preview-text"></pre>
+          </article>
+
+          <article id="visual-panel" class="panel visual-panel section-panel hidden">
+            <div class="panel-header">
+              <div>
+                <p class="section-kicker">Análisis Excel</p>
+                <h2>Análisis visual Excel</h2>
+                <p id="visual-note" class="ai-note"></p>
+              </div>
+            </div>
+          </article>
+
+          <article id="chart-panel" class="panel chart-panel section-panel hidden">
+            <div class="panel-header">
+              <div>
+                <p class="section-kicker">Visualización de datos</p>
+                <h2>Visualización de datos</h2>
+              </div>
+              <button id="expand-chart-btn" class="secondary-btn hidden" type="button">Ampliar gráfico</button>
+            </div>
+            <div class="chart-card">
+              <div class="chart-controls">
+                <div class="visual-controls">
+                  <label class="visual-select-wrap" for="x-axis-select">
+                    <span>Eje X</span>
+                    <select id="x-axis-select" class="visual-select"></select>
+                  </label>
+                  <label class="visual-select-wrap" for="y-axis-select">
+                    <span>Eje Y</span>
+                    <select id="y-axis-select" class="visual-select"></select>
+                  </label>
+                  <div class="chart-switcher" role="tablist" aria-label="Tipo de gráfico">
+                    <button class="chart-type-btn active" data-chart-type="bar" type="button">Barras</button>
+                    <button class="chart-type-btn" data-chart-type="line" type="button">Líneas</button>
+                    <button class="chart-type-btn" data-chart-type="pie" type="button">Sectores</button>
+                  </div>
+                </div>
+                <div id="suggestions-bar" class="suggestions-bar"></div>
+                <div id="chart-meta" class="chart-meta"></div>
+              </div>
+              <div class="chart-layout">
+                <div id="chart-scroll" class="chart-scroll">
+                  <svg id="chart-svg" class="chart-svg" viewBox="0 0 860 380" preserveAspectRatio="none"></svg>
+                </div>
+                <aside class="chart-side">
+                  <div class="chart-side-title">Leyenda</div>
+                  <div id="chart-legend" class="chart-legend"></div>
+                </aside>
+              </div>
+              <div id="chart-tooltip" class="chart-tooltip hidden"></div>
+            </div>
+          </article>
+
+          <article id="stats-panel" class="panel stats-panel section-panel hidden">
+            <div class="panel-header">
+              <div>
+                <p class="section-kicker">Estadísticas</p>
+                <h2>Métricas rápidas</h2>
+              </div>
+            </div>
+            <div id="stats-grid" class="stats-grid"></div>
+          </article>
+
+          <article id="ai-panel" class="panel ai-panel section-panel hidden">
+            <div class="panel-header">
+              <div>
+                <p class="section-kicker">Resumen con IA</p>
+                <h2>Asistencia local opcional</h2>
+              </div>
+              <button id="ai-summary-btn" class="secondary-btn hidden" type="button">
+                Resumen con IA
+              </button>
+            </div>
+            <p id="ai-note" class="ai-note"></p>
+          </article>
+
+          <article id="search-panel" class="panel search-panel section-panel hidden">
+            <div class="panel-header">
+              <div>
+                <p class="section-kicker">Buscar en documento</p>
+                <h2>Búsqueda inteligente</h2>
+              </div>
+            </div>
+            <form id="search-form" class="search-form">
+              <input
+                id="search-input"
+                class="search-input"
+                type="text"
+                placeholder="Escribe palabra, frase o concepto..."
+              />
+              <div class="search-actions">
+                <button id="search-submit-btn" class="primary-btn" type="submit">Buscar</button>
+                <button id="ai-search-btn" class="secondary-btn" type="button">Buscar con IA</button>
+              </div>
+            </form>
+            <div id="search-status" class="ai-note"></div>
+            <div id="search-results" class="search-results"></div>
+          </article>
+
+          <article id="chat-panel" class="panel chat-panel section-panel hidden">
+            <div class="panel-header">
+              <div>
+                <p class="section-kicker">Chat con el documento</p>
+                <h2>Preguntas sobre el archivo actual</h2>
+              </div>
+              <button id="clear-chat-btn" class="secondary-btn" type="button">Limpiar chat</button>
+            </div>
+            <div id="chat-status" class="ai-note"></div>
+            <div id="chat-history" class="chat-history"></div>
+            <form id="chat-form" class="chat-form">
+              <textarea
+                id="chat-input"
+                class="chat-input"
+                rows="3"
+                placeholder="Pregunta algo sobre este archivo..."
+              ></textarea>
+              <div class="chat-actions">
+                <button id="chat-submit-btn" class="primary-btn" type="submit">Preguntar</button>
+              </div>
+            </form>
+          </article>
+        </section>
+      </main>
+    </div>
+
+    <div id="chart-modal" class="chart-modal hidden" aria-hidden="true">
+      <div class="chart-modal-dialog">
+        <div class="chart-modal-header">
+          <div>
+            <p class="section-kicker">Modo ampliado</p>
+            <h2>Visualización de datos</h2>
+          </div>
+          <button id="close-chart-modal-btn" class="secondary-btn" type="button">Cerrar</button>
+        </div>
+        <div class="chart-modal-body">
+          <div class="chart-card chart-card-modal">
+            <div id="chart-modal-meta" class="chart-meta"></div>
+            <div id="chart-modal-scroll" class="chart-scroll">
+              <svg id="chart-modal-svg" class="chart-svg chart-svg-modal" viewBox="0 0 1200 650" preserveAspectRatio="none"></svg>
+            </div>
+            <div id="chart-modal-legend" class="chart-legend"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+  </body>
+  </html>
